@@ -356,8 +356,11 @@
             </select>
           </div>
           <div>
-            <p class="text-sm font-bold text-gray-700 mb-1">소장 도서관</p>
-            <select id="detailLibrary" disabled onchange="handleLibraryChange('detailLibrary','detailLibraryInput')" class="w-full text-sm text-gray-700 border border-gray-200 rounded-xl px-3 py-2.5 bg-white outline-none focus:border-purple-400 transition-colors">
+            <!-- 수정: 소장 도서관 제목 옆에 대출 확인 버튼 -->
+            <div class="flex items-center justify-between mb-1">
+              <p class="text-sm font-bold text-gray-700">소장 도서관</p>
+              <button onclick="openLibrarySearchFromDetail()" class="text-xs font-semibold text-p-main bg-p-light px-3 py-1.5 rounded-lg touch-active">🔍 대출 확인</button>
+            </div>            <select id="detailLibrary" disabled onchange="handleLibraryChange('detailLibrary','detailLibraryInput')" class="w-full text-sm text-gray-700 border border-gray-200 rounded-xl px-3 py-2.5 bg-white outline-none focus:border-purple-400 transition-colors">
               <option value="">도서관을 선택하세요</option>
               <option>방아다리문학도서관</option>
               <option>양천중앙도서관</option>
@@ -4346,7 +4349,16 @@ function showRandomCard() {
       }
     }
 
-    function goToLibraryFromRandom() {
+    function openLibrarySearchFromDetail() {
+      const title = document.getElementById('detailTitle').value.trim();
+      if (!title) { alert('책 제목이 없어요.'); return; }
+      let library = document.getElementById('detailLibrary').value;
+      if (library === '__new__') {
+        library = document.getElementById('detailLibraryInput').value.trim();
+      }
+      window.open(getLibrarySearchUrl({ title, library }), '_blank');
+    }
+function goToLibraryFromRandom() {
       if (!currentRandomBook) {
         window.open('https://lib.yangcheon.or.kr/libbanga/', '_blank');
         return;
