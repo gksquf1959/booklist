@@ -467,7 +467,7 @@
     </div>
     <div class="flex flex-col gap-2">
       <button id="randomPickBtn" onclick="showRandomCard()" disabled class="w-full py-3 rounded-2xl text-white font-bold touch-active" style="background:#9ca3af;">🔀 다른 책 추천</button>
-      <button onclick="goToLibraryFromRandom()" class="w-full py-3 rounded-2xl font-bold touch-active" style="background:#EDE9F8; color:#7B5EA7;">🏛️ 도서관 바로가기</button>
+      <button onclick="goToLibraryFromRandom()" class="w-full py-3 rounded-2xl font-bold touch-active" style="background:#EDE9F8; color:#7B5EA7;">🔍 대출 가능 확인</button>
       <button onclick="hideRandomModal()" class="w-full py-3 rounded-2xl font-bold text-gray-500 bg-gray-100 touch-active">닫기</button>
     </div>
   </div>
@@ -4347,8 +4347,28 @@ function showRandomCard() {
     }
 
     function goToLibraryFromRandom() {
-      const url = 'https://lib.yangcheon.or.kr/main/site/member/login.do?prepage=%2Fmain%2F';
-      window.open(url, '_blank');
+      if (!currentRandomBook) {
+        window.open('https://lib.yangcheon.or.kr/libbanga/', '_blank');
+        return;
+      }
+      window.open(getLibrarySearchUrl(currentRandomBook), '_blank');
+    }
+
+    // 추가: 책 제목으로 양천구립도서관 검색 주소 만들기
+    function getLibrarySearchUrl(book) {
+      const base = 'https://lib.yangcheon.or.kr/libbanga/site/search/bookSearch.do';
+      // 부제·괄호 앞까지만 검색 (예: "채식주의자 : 한강 장편소설" → "채식주의자")
+      const keyword = book.title.split(/[:(\[]/)[0].trim() || book.title;
+      const ALL_CODES = 'MA,MB,MC,MD,ME,MF,MG,SG,MH,SA,SB,SC,SD,SF,SH,SK,SM,UA,UB,UD,UE,FA';
+      const code = book.library === '방아다리문학도서관' ? 'MC' : ALL_CODES;
+      const params = new URLSearchParams({
+        cmd_name: 'bookandnonbooksearch',
+        search_type: 'detail',
+        search_item: 'search_title',
+        manage_code: code,
+        search_txt: keyword
+      });
+      return base + '?' + params.toString();
     }
 
     // ═══════════════════════════════════════════════════════
