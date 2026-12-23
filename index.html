@@ -432,7 +432,7 @@
     <p id="lastBackupText" class="text-xs font-semibold mb-4"></p>    <div class="flex flex-col gap-3">
       <button onclick="exportBackup()" class="w-full py-3 rounded-2xl text-white font-bold touch-active" style="background:#7B5EA7;">📤 JSON으로 내보내기</button>
       <button onclick="shareBackup()" class="w-full py-3 rounded-2xl text-white font-bold touch-active" style="background:#1a73e8;">☁️ 구글 드라이브로 보내기</button>      <label class="w-full py-3 rounded-2xl text-center font-bold touch-active cursor-pointer" style="background:#EDE9F8; color:#7B5EA7;">
-        📥 JSON으로 불러오기
+        📥 JSON/TXT 불러오기
         <input type="file" accept=".json,.txt,application/json,text/plain" class="hidden" onchange="importBackup(event)" />
       </label>
       <p id="importResult" class="hidden text-center text-sm font-semibold mt-1"></p>
@@ -4420,8 +4420,8 @@ function goToLibraryFromRandom() {
       const name = `booklist_backup_${getBackupDateStr()}`;
       // 폰에 따라 .json 공유를 막는 경우가 있어 .txt로 한 번 더 시도
       const candidates = [
-        new File([json], name + '.json', { type: 'application/json' }),
-        new File([json], name + '.txt',  { type: 'text/plain' })
+        new File([json], name + '.txt',  { type: 'text/plain' }),
+        new File([json], name + '.json', { type: 'application/json' })
       ];
       const file = candidates.find(f => navigator.canShare && navigator.canShare({ files: [f] }));
       if (!file) {
