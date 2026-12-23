@@ -3527,8 +3527,15 @@ function checkDuplicateBooks(books) {
       return initial;
     }
 
+    // 수정: 저장 실패하면 알림 (폰 저장 공간 부족 등)
     function saveBooks() {
-      localStorage.setItem('BOOKS', JSON.stringify(BOOKS));
+      try {
+        localStorage.setItem('BOOKS', JSON.stringify(BOOKS));
+        return true;
+      } catch (err) {
+        alert('⚠️ 저장에 실패했어요!\n폰 저장 공간이 부족할 수 있어요.\n\n앱을 닫으면 방금 수정한 내용이 사라질 수 있으니,\n지금 바로 💾 → 📤 JSON으로 내보내기를 해 주세요.');
+        return false;
+      }
     }
 
     let BOOKS = loadBooks();
@@ -4508,31 +4515,44 @@ function goToLibraryFromRandom() {
     }
 
 
+    // 수정: 불러오기 전에 지금 목록을 파일로 자동 저장
     function importBackup(event) {
       const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (e) => {
+        event.target.value = ''; // 같은 파일을 다시 골라도 동작하게
+        const result = document.getElementById('importResult');
+        let parsed;
         try {
-          const parsed = JSON.parse(e.target.result);
-          if (!Array.isArray(parsed)) throw new Error();
-          if (!confirm(`${parsed.length}권 데이터로 복구할까요? 현재 데이터가 덮어씌워져요.`)) return;
-          BOOKS.length = 0;
-          parsed.forEach(b => BOOKS.push(b));
-          saveBooks();
-          applyFilters();
-          const result = document.getElementById('importResult');
-          result.textContent = `✅ ${parsed.length}권 복구 완료!`;
-          result.classList.remove('hidden');
-          result.style.color = '#22c55e';
-          setTimeout(() => hideBackupModal(), 1500);
+          parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed) || !parsed.every(b => b && typeof b.title === 'string')) throw new Error();
         } catch {
-          const result = document.getElementById('importResult');
           result.textContent = '❌ 올바른 백업 파일이 아닙니다.';
           result.classList.remove('hidden');
           result.style.color = '#ef4444';
+          return;
         }
-        event.target.value = '';
+        if (!confirm(`${parsed.length}권 데이터로 복구할까요?\n\n지금 목록(${BOOKS.length}권)은 먼저 파일로 자동 저장한 뒤 덮어씌워요.`)) return;
+
+        // 덮어쓰기 전에 지금 목록 내려받기
+        if (BOOKS.length > 0) {
+          const blob = new Blob([JSON.stringify(BOOKS, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `booklist_backup_${getBackupDateStr()}_before_import.json`;
+          a.click();
+          URL.revokeObjectURL(a.href);
+        }
+
+        BOOKS.length = 0;
+        parsed.forEach(b => BOOKS.push(b));
+        if (!saveBooks()) return; // 저장 실패 시 알림만 띄우고 멈춤
+        applyFilters();
+        result.textContent = `✅ ${parsed.length}권 복구 완료!`;
+        result.classList.remove('hidden');
+        result.style.color = '#22c55e';
+        setTimeout(() => hideBackupModal(), 1500);
       };
       reader.readAsText(file);
     }
