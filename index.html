@@ -198,9 +198,17 @@
           <div id="statsCharts" class="flex flex-col gap-4">
 
           <!-- 전체 완독 수 -->
-          <div class="bg-white rounded-2xl px-5 py-4 shadow-sm">
-            <p class="text-xs text-gray-400 mb-1">전체 완독</p>
-            <p id="statsTotalFinished" class="text-3xl font-bold text-p-main">0<span class="text-base font-normal text-gray-400 ml-1">권</span></p>
+          <!-- 수정: 전체 완독 / 올해 완독 나란히 -->
+          <div class="bg-white rounded-2xl px-5 py-4 shadow-sm flex">
+            <div class="flex-1">
+              <p class="text-xs text-gray-400 mb-1">전체 완독</p>
+              <p id="statsTotalFinished" class="text-3xl font-bold text-p-main">0<span class="text-base font-normal text-gray-400 ml-1">권</span></p>
+            </div>
+            <div class="w-px bg-gray-100 mx-4"></div>
+            <div class="flex-1">
+              <p id="statsThisYearLabel" class="text-xs text-gray-400 mb-1">올해 완독</p>
+              <p id="statsThisYearFinished" class="text-3xl font-bold text-p-main">0<span class="text-base font-normal text-gray-400 ml-1">권</span></p>
+            </div>
           </div>
 
           <!-- 월별 완독 차트 -->
@@ -394,9 +402,19 @@
             </div>
           </div>
          
-          <!-- [추가] 상태가 '읽는중'일 때만 표시되는 반납일자 입력창 -->
+          <!-- 추가: 상태가 '완독'일 때만 표시되는 완독일 입력창 -->
+          <div id="detailFinishedWrap" class="hidden">
+              <p class="text-sm font-bold text-gray-700 mb-1">완독일</p>
+              <input id="detailFinishedDate" type="date" disabled
+                         class="w-full text-sm text-gray-700 border border-gray-200 rounded-xl px-3 py-2.5 bg-white outline-none focus:border-purple-400 transition-colors" />
+          </div>
+
+          <!-- 수정: 읽는중 + 완독(아직 반납 전)일 때 표시되는 반납일자 + 반납 완료 버튼 -->
           <div id="detailDueDateWrap" class="hidden">
-              <p class="text-sm font-bold text-gray-700 mb-1">반납일자</p>
+              <div class="flex items-center justify-between mb-1">
+                <p class="text-sm font-bold text-gray-700">반납일자</p>
+                <button id="returnDoneBtn" onclick="markReturned()" class="hidden text-xs font-semibold text-p-main bg-p-light px-3 py-1.5 rounded-lg touch-active">반납 완료</button>
+              </div>
               <input id="detailDueDate" type="date" disabled
                          class="w-full text-sm text-gray-700 border border-gray-200 rounded-xl px-3 py-2.5 bg-white outline-none focus:border-purple-400 transition-colors" />
           </div>
@@ -3690,7 +3708,11 @@ function renderBooks(list) {
       : '';
 
     const isChecked = book.status === '완독';
-    const checkHtml = isChecked
+
+    // 추가: 완독한 책은 카드에 완독일 표시 (예: ✓ 26.12.20)
+    const finHtml = (isChecked && book.finishedDate)
+      ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full" style="background:#EDE9F8; color:#7B5EA7;">✓ ${book.finishedDate.slice(2).replace(/-/g, '.')}</span>`
+      : '';    const checkHtml = isChecked
       ? `<svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>` : '';
     const cbStyle = book.status === '읽는중' ? 'border-color:#f59e0b;' : '';
 
@@ -3708,6 +3730,7 @@ function renderBooks(list) {
       </div>
       <div class="flex flex-col items-end gap-1 shrink-0">
         ${dueHtml}
+        ${finHtml}
         ${tagsHtml}
       </div>
     `;
@@ -4068,8 +4091,8 @@ function showMainScreenFromDetail() {
       document.getElementById('detailGenre').value = book.genres.length > 0 ? book.genres[0] : '';
     // [추가] 기존 dueDate가 있는 책만 값 표시. 기존 266개 데이터는 일괄 수정하지 않음.
       document.getElementById('detailDueDate').value = book.dueDate || '';
-      selectDetailStatus(book.status);
-      setDetailInputsEnabled(false);
+      document.getElementById('detailFinishedDate').value = book.finishedDate || ''; // 추가: 완독일 표시
+      selectDetailStatus(book.status);      setDetailInputsEnabled(false);
 
       const editBtn = document.getElementById('editBtn');
       editBtn.textContent = '편집';
@@ -4090,8 +4113,8 @@ function showMainScreenFromDetail() {
         editBtn.classList.remove('bg-p-light','text-p-main');
         editBtn.classList.add('bg-gray-200','text-gray-700');
         setDetailInputsEnabled(true);
-      } else {
-        showDetailScreen(editingBookTitle);
+        selectDetailStatus(currentDetailStatus); // 추가: 편집 모드에 맞게 완독일·반납일 칸 다시 표시
+      } else {        showDetailScreen(editingBookTitle);
       }
     }
 
@@ -4111,24 +4134,33 @@ function getDateAfterDays(days) {
 }
 
 function selectDetailStatus(val) {
-  const prevStatus = currentDetailStatus; // 추가: 변경 전 상태 기억
+  const prevStatus = currentDetailStatus; // 변경 전 상태 기억
   currentDetailStatus = val;
   document.getElementById('detailBtnUnread')  .classList.toggle('active', val === '안읽음');
   document.getElementById('detailBtnReading') .classList.toggle('active', val === '읽는중');
   document.getElementById('detailBtnFinished').classList.toggle('active', val === '완독');
-  // '읽는중'일 때만 반납일자 입력창 표시
-  const dueWrap = document.getElementById('detailDueDateWrap');
+
+  // 수정: 반납일자는 읽는중 + 완독(아직 반납 안 했을 수 있음)일 때 사용
+  const dueWrap  = document.getElementById('detailDueDateWrap');
   const dueInput = document.getElementById('detailDueDate');
-  dueWrap.classList.toggle('hidden', val !== '읽는중');
-  // 읽는중이 아니면 화면 값은 비움. 실제 저장 시 해당 책의 dueDate도 제거됨.
-  if (val !== '읽는중') {
-    dueInput.value = '';
-  } else if (isEditMode && prevStatus !== '읽는중') {
-    // 추가: 편집 중 다른 상태 → 읽는중으로 바꾸면 반납일을 2주 뒤로 자동 입력 (달력에서 수정 가능)
-    dueInput.value = getDateAfterDays(14);
+  if (val === '안읽음') {
+    dueInput.value = ''; // 안 읽음이면 반납일 없음 (저장 시 제거)
+  } else if (val === '읽는중' && isEditMode && prevStatus !== '읽는중' && !dueInput.value) {
+    dueInput.value = getDateAfterDays(14); // 반납일이 비어 있으면 2주 뒤 자동 입력 (수정 가능)
   }
-  // 편집 모드일 때 '읽는중' 선택하면 달력 input 즉시 활성화
-  dueInput.disabled = !isEditMode || val !== '읽는중';
+  const showDue = val === '읽는중' || (val === '완독' && (isEditMode || !!dueInput.value));
+  dueWrap.classList.toggle('hidden', !showDue);
+  dueInput.disabled = !isEditMode || val === '안읽음';
+  document.getElementById('returnDoneBtn').classList.toggle('hidden', !dueInput.value);
+
+  // 추가: 완독일은 완독일 때만 표시
+  const finWrap  = document.getElementById('detailFinishedWrap');
+  const finInput = document.getElementById('detailFinishedDate');
+  finWrap.classList.toggle('hidden', val !== '완독');
+  if (isEditMode && val === '완독' && prevStatus !== '완독') {
+    finInput.value = getDateAfterDays(0); // 편집 중 완독으로 바꾸면 오늘 날짜 자동 입력 (수정 가능)
+  }
+  finInput.disabled = !isEditMode || val !== '완독';
 }
 
     function setDetailInputsEnabled(enabled) {
@@ -4141,8 +4173,8 @@ function selectDetailStatus(val) {
       document.getElementById('noteEndBtn').classList.toggle('hidden', !enabled); // 추가: 편집 모드에서만 '끝으로' 표시
       document.getElementById('detailScroll').style.paddingBottom = enabled ? '40vh' : ''; // 추가: 편집 중 노트 아래 여유 공간
         // [추가] 반납일자는 편집 모드이면서 상태가 '읽는중'일 때만 입력 가능
-        document.getElementById('detailDueDate').disabled = !enabled || currentDetailStatus !== '읽는중';
-      // 편집 취소 시 입력창 숨기기
+        document.getElementById('detailDueDate').disabled = !enabled || currentDetailStatus === '안읽음';
+        document.getElementById('detailFinishedDate').disabled = !enabled || currentDetailStatus !== '완독'; // 추가      // 편집 취소 시 입력창 숨기기
       if (!enabled) {
         document.getElementById('detailLibraryInput').classList.add('hidden');
         document.getElementById('detailLibraryInput').value = '';
@@ -4204,7 +4236,7 @@ function selectDetailStatus(val) {
 // 기존 전체 데이터에는 dueDate를 일괄 생성하지 않음.
 const dueDate = document.getElementById('detailDueDate').value;
 
-if (currentDetailStatus === '읽는중' && dueDate) {
+if ((currentDetailStatus === '읽는중' || currentDetailStatus === '완독') && dueDate) {
   book.dueDate = dueDate;
 } else {
   // 읽는중이 아니거나 날짜를 비운 경우, 현재 책의 반납일만 제거
@@ -4212,9 +4244,9 @@ if (currentDetailStatus === '읽는중' && dueDate) {
 }
             // 추가: 완독으로 저장할 때 finishedDate 자동 기록
       // 이미 완독 날짜가 있으면 유지, 없을 때만 오늘 날짜 저장
-      if (currentDetailStatus === '완독' && !book.finishedDate) {
-        const today = new Date();
-        book.finishedDate = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+      // 수정: 완독일 칸의 날짜로 저장 (비어 있으면 오늘)
+      if (currentDetailStatus === '완독') {
+        book.finishedDate = document.getElementById('detailFinishedDate').value || getDateAfterDays(0);
       }
       
       saveBooks();
@@ -4224,8 +4256,20 @@ if (currentDetailStatus === '읽는중' && dueDate) {
       showMainScreenFromDetail();
     }
 
-    function resetDeleteContainer() {
-      document.getElementById('deleteContainer').innerHTML = `
+    // 추가: 반납 완료 → 반납일 지우고 바로 저장
+    function markReturned() {
+      const book = BOOKS.find(b => b.title === editingBookTitle);
+      if (!book) return;
+      if (!confirm('반납 완료로 처리할까요? 반납일이 지워져요.')) return;
+      delete book.dueDate;
+      saveBooks();
+      applyFilters();
+      updateBellBadge();
+      document.getElementById('detailDueDate').value = '';
+      selectDetailStatus(currentDetailStatus);
+    }
+
+    function resetDeleteContainer() {      document.getElementById('deleteContainer').innerHTML = `
         <button onclick="confirmDeletePrompt()"
                 class="w-full py-4 rounded-2xl text-white text-xl font-bold shadow-lg tracking-wide bg-red-500 touch-active">삭제</button>
       `;
@@ -4605,6 +4649,13 @@ function renderStats() {
   document.getElementById('statsTotalFinished').innerHTML =
     `${finished.length}<span class="text-base font-normal text-gray-400 ml-1">권</span>`;
 
+  // 추가: 올해 완독 수
+  const thisYear = new Date().getFullYear();
+  const thisYearCount = finished.filter(b => new Date(b.finishedDate).getFullYear() === thisYear).length;
+  document.getElementById('statsThisYearLabel').textContent = `올해(${thisYear}) 완독`;
+  document.getElementById('statsThisYearFinished').innerHTML =
+    `${thisYearCount}<span class="text-base font-normal text-gray-400 ml-1">권</span>`;
+
   // 현재 연도로 초기화
   statsCurrentYear = new Date().getFullYear();
   document.getElementById('statsYear').textContent = statsCurrentYear;
@@ -4799,7 +4850,7 @@ function updateBellBadge() {
 
   const hasPending = BOOKS.some(book => {
     if (!book.dueDate) return false;
-    if (book.status === '완독') return false; // 완독된 책은 제외
+    // 수정: 완독했어도 반납일이 남아 있으면 (아직 반납 전) 알림 대상
     const dueOnly = parseLocalDate(book.dueDate);
     const diffDays = Math.ceil((dueOnly - todayOnly) / (1000 * 60 * 60 * 24));
     return diffDays === 0 || diffDays === 1; // D-Day 또는 D-1만 대상
