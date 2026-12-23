@@ -329,7 +329,7 @@
           <div>
             <div class="flex items-center justify-between mb-1">
               <p class="text-sm font-bold text-gray-700">책 제목</p>
-              <button id="editBtn" onclick="toggleEditMode()" class="text-xs font-semibold text-p-main bg-p-light px-2.5 py-1 rounded-lg touch-active">편집</button>
+              <button id="editBtn" onclick="toggleEditMode()" class="text-sm font-bold text-p-main bg-p-light px-4 py-2 rounded-xl touch-active">편집</button>
             </div>
             <input id="detailTitle" type="text" disabled class="w-full text-sm text-gray-700 border-0 border-b border-gray-200 pb-2 outline-none bg-transparent placeholder-gray-400 focus:border-purple-400 transition-colors" />
           </div>
@@ -397,7 +397,11 @@
 
           
           <div class="flex flex-col flex-1">
-            <p class="text-sm font-bold text-gray-700 mb-1">독서 노트</p>
+            <!-- 수정: 노트 제목 옆에 '끝으로' 버튼 (편집 모드에서만 보임) -->
+            <div class="flex items-center justify-between mb-1">
+              <p class="text-sm font-bold text-gray-700">독서 노트</p>
+              <button id="noteEndBtn" onclick="jumpToNoteEnd()" class="hidden text-xs font-semibold text-p-main bg-p-light px-3 py-1.5 rounded-lg touch-active">끝으로 ↓</button>
+            </div>
             <!-- 수정: 기본 높이 200px + 입력할 때마다 내용 길이에 맞춰 자동으로 늘어남 -->
             <textarea id="detailNote" disabled placeholder="무슨 생각해?" oninput="autoResizeNote()"
                       class="w-full min-h-[200px] text-sm text-gray-700 border border-gray-200 rounded-xl px-3 py-2.5 bg-white outline-none focus:border-purple-400 transition-colors resize-none no-scrollbar"></textarea>
@@ -405,9 +409,10 @@
         </div>
       </div>
 
-      <div class="flex-shrink-0 px-4 pt-3 flex flex-col gap-3 pb-8 bg-[#EDE9F8] border-t border-purple-100">
-        <button id="detailSaveBtn" onclick="saveBook()" disabled class="w-full py-4 rounded-2xl text-white text-xl font-bold shadow-lg tracking-wide bg-gray-400 opacity-60 cursor-not-allowed touch-active">수정 완료</button>
-        <div id="deleteContainer">
+      <!-- 수정: 수정 완료(2/3) + 삭제(1/3)를 한 줄로 배치 -->
+      <div class="flex-shrink-0 px-4 pt-3 flex flex-row gap-2 pb-8 bg-[#EDE9F8] border-t border-purple-100">
+        <button id="detailSaveBtn" onclick="saveBook()" disabled class="flex-[2] py-4 rounded-2xl text-white text-xl font-bold shadow-lg tracking-wide bg-gray-400 opacity-60 cursor-not-allowed touch-active">수정 완료</button>
+        <div id="deleteContainer" class="flex-1">
           <button onclick="confirmDeletePrompt()" class="w-full py-4 rounded-2xl text-white text-xl font-bold shadow-lg tracking-wide bg-red-500 touch-active">삭제</button>
         </div>
       </div>
@@ -3970,8 +3975,16 @@ function showMainScreenFromDetail() {
     // ═══════════════════════════════════════════════════════
     //  상세 화면
     // ═══════════════════════════════════════════════════════
-    // 추가: 노트 칸 높이를 내용에 맞게 자동 조절
-    function autoResizeNote() {
+    // 추가: 노트 맨 끝으로 이동 + 커서를 끝에 두기 (바로 이어 쓰기)
+    function jumpToNoteEnd() {
+      const el = document.getElementById('detailNote');
+      el.focus({ preventScroll: true });
+      const len = el.value.length;
+      el.setSelectionRange(len, len);
+      el.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    }
+
+    // 추가: 노트 칸 높이를 내용에 맞게 자동 조절    function autoResizeNote() {
       const el = document.getElementById('detailNote');
       el.style.height = 'auto';                    // 먼저 줄였다가
       el.style.height = (el.scrollHeight + 2) + 'px'; // 내용 높이만큼 다시 늘림 (+2는 테두리 두께)
@@ -4063,6 +4076,7 @@ function selectDetailStatus(val) {
       document.getElementById('detailLibraryInput').disabled = !enabled;
       document.getElementById('detailCallNo').disabled       = !enabled;
       document.getElementById('detailNote').disabled         = !enabled;
+      document.getElementById('noteEndBtn').classList.toggle('hidden', !enabled); // 추가: 편집 모드에서만 '끝으로' 표시
         // [추가] 반납일자는 편집 모드이면서 상태가 '읽는중'일 때만 입력 가능
         document.getElementById('detailDueDate').disabled = !enabled || currentDetailStatus !== '읽는중';
       // 편집 취소 시 입력창 숨기기
