@@ -398,8 +398,9 @@
           
           <div class="flex flex-col flex-1">
             <p class="text-sm font-bold text-gray-700 mb-1">독서 노트</p>
-            <textarea id="detailNote" disabled placeholder="무슨 생각해?"
-                      class="w-full flex-1 min-h-[120px] text-sm text-gray-700 border border-gray-200 rounded-xl px-3 py-2.5 bg-white outline-none focus:border-purple-400 transition-colors resize-none no-scrollbar"></textarea>
+            <!-- 수정: 기본 높이 200px + 입력할 때마다 내용 길이에 맞춰 자동으로 늘어남 -->
+            <textarea id="detailNote" disabled placeholder="무슨 생각해?" oninput="autoResizeNote()"
+                      class="w-full min-h-[200px] text-sm text-gray-700 border border-gray-200 rounded-xl px-3 py-2.5 bg-white outline-none focus:border-purple-400 transition-colors resize-none no-scrollbar"></textarea>
           </div>
         </div>
       </div>
@@ -3969,6 +3970,13 @@ function showMainScreenFromDetail() {
     // ═══════════════════════════════════════════════════════
     //  상세 화면
     // ═══════════════════════════════════════════════════════
+    // 추가: 노트 칸 높이를 내용에 맞게 자동 조절
+    function autoResizeNote() {
+      const el = document.getElementById('detailNote');
+      el.style.height = 'auto';                    // 먼저 줄였다가
+      el.style.height = (el.scrollHeight + 2) + 'px'; // 내용 높이만큼 다시 늘림 (+2는 테두리 두께)
+    }
+
     function showDetailScreen(title) {
       const book = BOOKS.find(b => b.title === title);
       if (!book) return;
@@ -3980,6 +3988,7 @@ function showMainScreenFromDetail() {
       document.getElementById('detailLibrary').value = book.library;
       document.getElementById('detailCallNo').value  = book.callNo;
       document.getElementById('detailNote').value    = book.note || '';
+      autoResizeNote(); // 추가: 기존 노트 길이에 맞게 칸 높이 조절
       selectDetailType(book.type);
       document.getElementById('detailGenre').value = book.genres.length > 0 ? book.genres[0] : '';
     // [추가] 기존 dueDate가 있는 책만 값 표시. 기존 266개 데이터는 일괄 수정하지 않음.
