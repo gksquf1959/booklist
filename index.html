@@ -4873,7 +4873,7 @@ function updateBellBadge() {
     // 수정: 완독했어도 반납일이 남아 있으면 (아직 반납 전) 알림 대상
     const dueOnly = parseLocalDate(book.dueDate);
     const diffDays = Math.ceil((dueOnly - todayOnly) / (1000 * 60 * 60 * 24));
-    return diffDays === 0 || diffDays === 1; // D-Day 또는 D-1만 대상
+    return diffDays <= 1; // 수정: 연체 + D-Day + D-1 모두 대상
   });
 
   document.getElementById('bellBadge').classList.toggle('hidden', !hasPending);
