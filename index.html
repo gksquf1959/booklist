@@ -324,7 +324,7 @@
         <h1 class="text-white text-2xl font-bold tracking-tight">Read more? 📝</h1>
       </div>
 
-      <div class="flex-1 overflow-y-auto px-4 pt-5 pb-4 no-scrollbar">
+      <div id="detailScroll" class="flex-1 overflow-y-auto px-4 pt-5 pb-4 no-scrollbar">
         <div class="input-card p-5 flex flex-col gap-5 min-h-full">
           <div>
             <div class="flex items-center justify-between mb-1">
@@ -404,6 +404,7 @@
             </div>
             <!-- 수정: 기본 높이 200px + 입력할 때마다 내용 길이에 맞춰 자동으로 늘어남 -->
             <textarea id="detailNote" disabled placeholder="무슨 생각해?" oninput="autoResizeNote()"
+                      onpointerdown="rememberNoteTap(event)" onfocus="centerNoteCaretAfterFocus()"
                       class="w-full min-h-[200px] text-sm text-gray-700 border border-gray-200 rounded-xl px-3 py-2.5 bg-white outline-none focus:border-purple-400 transition-colors resize-none no-scrollbar"></textarea>
           </div>
         </div>
@@ -3975,19 +3976,64 @@ function showMainScreenFromDetail() {
     // ═══════════════════════════════════════════════════════
     //  상세 화면
     // ═══════════════════════════════════════════════════════
+    // 추가: 노트 끝(마지막 줄)이 화면 가운데쯤 오도록 스크롤
+    // onlyDown=true면 끝이 가운데보다 아래에 있을 때만 내림 (화면이 위로 튀지 않게)
+    function scrollNoteEndToCenter(onlyDown) {
+      const el  = document.getElementById('detailNote');
+      const box = document.getElementById('detailScroll');
+      const diff = (el.getBoundingClientRect().bottom - box.getBoundingClientRect().top) - box.clientHeight / 2;
+      if (onlyDown && diff <= 0) return;
+      box.scrollTop += diff;
+    }
+
     // 추가: 노트 맨 끝으로 이동 + 커서를 끝에 두기 (바로 이어 쓰기)
     function jumpToNoteEnd() {
       const el = document.getElementById('detailNote');
       el.focus({ preventScroll: true });
       const len = el.value.length;
       el.setSelectionRange(len, len);
-      el.scrollIntoView({ block: 'end', behavior: 'smooth' });
+      scrollNoteEndToCenter(false);
+      setTimeout(() => scrollNoteEndToCenter(false), 350); // 키보드가 올라온 뒤 한 번 더 맞춤
     }
 
     // 추가: 노트 칸 높이를 내용에 맞게 자동 조절
-    function autoResizeNote() {      const el = document.getElementById('detailNote');
-      el.style.height = 'auto';                    // 먼저 줄였다가
-      el.style.height = (el.scrollHeight + 2) + 'px'; // 내용 높이만큼 다시 늘림 (+2는 테두리 두께)
+    function autoResizeNote() {
+      const el  = document.getElementById('detailNote');
+      const box = document.getElementById('detailScroll');
+      const prevScroll = box.scrollTop;               // 높이 재계산 중 화면이 튀지 않도록 위치 기억
+      el.style.height = 'auto';
+      el.style.height = (el.scrollHeight + 2) + 'px'; // +2는 테두리 두께
+      box.scrollTop = prevScroll;
+      // 노트 끝에서 이어 쓰는 중이면 입력 줄을 화면 가운데쯤 유지
+      if (document.activeElement === el && el.selectionStart === el.value.length) {
+        scrollNoteEndToCenter(true);
+      }
+    }
+    
+    // 추가: 노트를 처음 누른 위치(노트 위쪽 끝에서 몇 px 아래인지) 기억
+    let noteTapOffset = null;
+    function rememberNoteTap(e) {
+      const el = document.getElementById('detailNote');
+      if (document.activeElement === el) { noteTapOffset = null; return; } // 이미 입력 중이면 무시
+      noteTapOffset = e.clientY - el.getBoundingClientRect().top;
+    }
+
+    // 추가: 키보드가 올라온 뒤, 누른 줄을 '보이는 영역' 가운데로 이동
+    function centerNoteCaretAfterFocus() {
+      if (noteTapOffset === null) return; // '끝으로' 버튼 등 탭이 아닌 경우 제외
+      const offset = noteTapOffset;
+      noteTapOffset = null;
+      setTimeout(() => {
+        const el  = document.getElementById('detailNote');
+        const box = document.getElementById('detailScroll');
+        const boxRect = box.getBoundingClientRect();
+        const vv = window.visualViewport; // 키보드를 뺀 실제 보이는 영역
+        const visibleTop    = Math.max(boxRect.top,    vv ? vv.offsetTop : 0);
+        const visibleBottom = Math.min(boxRect.bottom, vv ? vv.offsetTop + vv.height : window.innerHeight);
+        const center = (visibleTop + visibleBottom) / 2;
+        const caretY = el.getBoundingClientRect().top + offset;
+        box.scrollTop += caretY - center;
+      }, 350); // 키보드 올라오는 시간
     }
 
     function showDetailScreen(title) {
@@ -4077,6 +4123,7 @@ function selectDetailStatus(val) {
       document.getElementById('detailCallNo').disabled       = !enabled;
       document.getElementById('detailNote').disabled         = !enabled;
       document.getElementById('noteEndBtn').classList.toggle('hidden', !enabled); // 추가: 편집 모드에서만 '끝으로' 표시
+      document.getElementById('detailScroll').style.paddingBottom = enabled ? '40vh' : ''; // 추가: 편집 중 노트 아래 여유 공간
         // [추가] 반납일자는 편집 모드이면서 상태가 '읽는중'일 때만 입력 가능
         document.getElementById('detailDueDate').disabled = !enabled || currentDetailStatus !== '읽는중';
       // 편집 취소 시 입력창 숨기기
