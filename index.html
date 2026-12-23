@@ -3976,12 +3976,21 @@ function showMainScreenFromDetail() {
     // ═══════════════════════════════════════════════════════
     //  상세 화면
     // ═══════════════════════════════════════════════════════
-    // 추가: 노트 끝(마지막 줄)이 화면 가운데쯤 오도록 스크롤
+    // 추가: 키보드를 뺀 '실제로 보이는' 영역의 세로 가운데 위치
+    function getVisibleCenter() {
+      const r  = document.getElementById('detailScroll').getBoundingClientRect();
+      const vv = window.visualViewport;
+      const top    = Math.max(r.top,    vv ? vv.offsetTop : 0);
+      const bottom = Math.min(r.bottom, vv ? vv.offsetTop + vv.height : window.innerHeight);
+      return (top + bottom) / 2;
+    }
+
+    // 추가: 노트 끝(마지막 줄)이 보이는 영역 가운데쯤 오도록 스크롤
     // onlyDown=true면 끝이 가운데보다 아래에 있을 때만 내림 (화면이 위로 튀지 않게)
     function scrollNoteEndToCenter(onlyDown) {
       const el  = document.getElementById('detailNote');
       const box = document.getElementById('detailScroll');
-      const diff = (el.getBoundingClientRect().bottom - box.getBoundingClientRect().top) - box.clientHeight / 2;
+      const diff = (el.getBoundingClientRect().bottom - 12) - getVisibleCenter(); // 12: 노트 안쪽 아래 여백
       if (onlyDown && diff <= 0) return;
       box.scrollTop += diff;
     }
@@ -3993,7 +4002,8 @@ function showMainScreenFromDetail() {
       const len = el.value.length;
       el.setSelectionRange(len, len);
       scrollNoteEndToCenter(false);
-      setTimeout(() => scrollNoteEndToCenter(false), 350); // 키보드가 올라온 뒤 한 번 더 맞춤
+      // 키보드가 올라오는 속도가 기종마다 달라서 몇 번 나눠 다시 맞춤
+      [150, 400, 800].forEach(t => setTimeout(() => scrollNoteEndToCenter(false), t));
     }
 
     // 추가: 노트 칸 높이를 내용에 맞게 자동 조절
