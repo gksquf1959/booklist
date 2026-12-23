@@ -3984,8 +3984,8 @@ function showMainScreenFromDetail() {
       el.scrollIntoView({ block: 'end', behavior: 'smooth' });
     }
 
-    // 추가: 노트 칸 높이를 내용에 맞게 자동 조절    function autoResizeNote() {
-      const el = document.getElementById('detailNote');
+    // 추가: 노트 칸 높이를 내용에 맞게 자동 조절
+    function autoResizeNote() {      const el = document.getElementById('detailNote');
       el.style.height = 'auto';                    // 먼저 줄였다가
       el.style.height = (el.scrollHeight + 2) + 'px'; // 내용 높이만큼 다시 늘림 (+2는 테두리 두께)
     }
