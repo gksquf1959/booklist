@@ -28,7 +28,9 @@
   <style>
     body { background-color: #7B5EA7; font-family: 'Noto Sans KR', sans-serif; margin: 0; padding: 0; }
     .touch-active:active { opacity: 0.65; transform: scale(0.97); }
-    button { -webkit-tap-highlight-color: transparent; transition: opacity .1s, transform .1s, background .15s, color .15s; }
+    /* 추가: 길게 눌러도 글자 선택·크롬 검색 팝업이 뜨지 않게 (입력칸은 제외) */
+    body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    input, textarea { user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; }    button { -webkit-tap-highlight-color: transparent; transition: opacity .1s, transform .1s, background .15s, color .15s; }
     button:active { opacity: 0.7; transform: scale(0.96); }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
