@@ -329,7 +329,7 @@
 
     <div id="detailScreen" class="absolute inset-0 bg-[#EDE9F8] z-50 transform translate-y-full transition-transform duration-300 ease-out flex flex-col overflow-hidden">
       <div class="flex-shrink-0 flex items-center gap-3 px-5 pt-7 pb-4" style="background:#7B5EA7; border-radius:0 0 24px 24px; z-index:10;">
-        <button onclick="showMainScreenFromDetail()" class="w-9 h-9 flex items-center justify-center rounded-full touch-active" style="background:rgba(255,255,255,.22);">
+        <button onclick="tryLeaveDetail(false)" class="w-9 h-9 flex items-center justify-center rounded-full touch-active" style="background:rgba(255,255,255,.22);">
           <svg class="w-5 h-5 text-white" fill="none" stroke="white" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
         </button>
         <h1 class="text-white text-2xl font-bold tracking-tight">Read more? 📝</h1>
@@ -4112,7 +4112,34 @@ function showMainScreenFromDetail() {
       history.pushState({ ui: 'detail' }, '');
     }
 
+   // 추가: 편집 시작할 때의 내용을 기억해 두고, 바뀌었는지 비교
+    let detailSnapshot = '';
+    function getDetailFormSnapshot() {
+      const ids = ['detailTitle','detailAuthor','detailLibrary','detailLibraryInput','detailCallNo',
+                   'detailNote','detailGenre','detailDueDate','detailFinishedDate'];
+      return JSON.stringify([
+        ...ids.map(id => document.getElementById(id).value),
+        currentDetailStatus,
+        document.getElementById('detailBtnSosol').classList.contains('active')
+      ]);
+    }
+
+    // 추가: 상세 화면에서 나갈 때, 편집 중이고 바뀐 내용이 있으면 확인
+    function tryLeaveDetail(fromBackKey) {
+      if (isEditMode && getDetailFormSnapshot() !== detailSnapshot) {
+        if (fromBackKey) history.pushState({ ui: 'detail' }, ''); // 뒤로가기로 빠진 기록 되돌리기
+        if (confirm('저장하지 않은 수정 내용이 있어요.\n\n[확인] 저장하고 나가기\n[취소] 계속 편집하기')) {
+          saveBook();
+        }
+        return;
+      }
+      showMainScreenFromDetail();
+    }
+
     function toggleEditMode() {
+      // 추가: 편집 취소할 때 수정한 내용이 있으면 한 번 더 확인
+      if (isEditMode && getDetailFormSnapshot() !== detailSnapshot &&
+          !confirm('수정한 내용을 저장하지 않고 취소할까요?')) return;
       isEditMode = !isEditMode;
       const editBtn = document.getElementById('editBtn');
       if (isEditMode) {
@@ -4120,8 +4147,10 @@ function showMainScreenFromDetail() {
         editBtn.classList.remove('bg-p-light','text-p-main');
         editBtn.classList.add('bg-gray-200','text-gray-700');
         setDetailInputsEnabled(true);
-        selectDetailStatus(currentDetailStatus); // 추가: 편집 모드에 맞게 완독일·반납일 칸 다시 표시
-      } else {        showDetailScreen(editingBookTitle);
+        selectDetailStatus(currentDetailStatus); // 편집 모드에 맞게 완독일·반납일 칸 다시 표시
+        detailSnapshot = getDetailFormSnapshot(); // 추가: 편집 시작할 때 내용 기억
+      } else {
+        showDetailScreen(editingBookTitle);
       }
     }
 
@@ -4578,7 +4607,7 @@ window.addEventListener('popstate', () => {
   } else if (randomVisible) {
     document.getElementById('randomModal').classList.add('hidden');
   } else if (detailVisible) {
-    showMainScreenFromDetail();
+    tryLeaveDetail(true); // 수정: 편집 중이면 저장 여부 확인
   } else if (addVisible) {
     showMainScreen();
   // ↓ 수정 추가: 책목록이 아닌 다른 탭(노트/반납관리)에 있을 때는 책목록으로 돌아감
