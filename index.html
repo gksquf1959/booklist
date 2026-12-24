@@ -95,7 +95,8 @@
         <button onclick="changeView('returns')" id="menuBtnReturns" class="text-left px-4 py-3 rounded-xl font-bold touch-active text-gray-600 hover:bg-gray-50">🔔 반납 관리</button>
         <!-- 추가: 독서 통계 메뉴 -->
         <button onclick="changeView('stats')" id="menuBtnStats" class="text-left px-4 py-3 rounded-xl font-bold touch-active text-gray-600 hover:bg-gray-50">📊 독서 통계</button>
-      </div>
+        <!-- 추가: 방아다리 서가순 메뉴 -->
+        <button onclick="changeView('shelf')" id="menuBtnShelf" class="text-left px-4 py-3 rounded-xl font-bold touch-active text-gray-600 hover:bg-gray-50">📍 방아다리 서가순</button>      </div>
     </div>
 
     <div id="mainScreen" class="flex flex-col h-screen">
@@ -3625,7 +3626,20 @@ function changeView(view) {
     filterArea.classList.add('hidden');
     searchInput.placeholder = '';
     mainTitle.textContent = '📊 독서 통계';
+  } else if (view === 'shelf') {
+    // 추가: 방아다리 서가순 화면
+    btnAll.className = 'text-left px-4 py-3 rounded-xl font-bold touch-active text-gray-600 hover:bg-gray-50';
+    btnNotes.className = 'text-left px-4 py-3 rounded-xl font-bold touch-active text-gray-600 hover:bg-gray-50';
+    btnReturns.className = 'text-left px-4 py-3 rounded-xl font-bold touch-active text-gray-600 hover:bg-gray-50';
+    btnStats.className = 'text-left px-4 py-3 rounded-xl font-bold touch-active text-gray-600 hover:bg-gray-50';
+    filterArea.classList.add('hidden');
+    searchInput.placeholder = '제목, 지은이, 청구기호 검색';
+    mainTitle.textContent = '방아다리 서가순 📍';
   }
+  // 추가: 서가순 메뉴 버튼 색상 (선택됐을 때만 보라색)
+  document.getElementById('menuBtnShelf').className = view === 'shelf'
+    ? 'text-left px-4 py-3 rounded-xl font-bold touch-active bg-p-light text-p-main'
+    : 'text-left px-4 py-3 rounded-xl font-bold touch-active text-gray-600 hover:bg-gray-50';
   // 추가: stats일 때는 통계 화면 표시, 나머지는 숨김
   const statsScreen = document.getElementById('statsScreen');
   const bookList    = document.getElementById('bookList');
@@ -3680,8 +3694,44 @@ function getDueDateLabel(dueDate) {
     //  렌더링
     // ═══════════════════════════════════════════════════════
     
-function renderBooks(list) {
-      // 추가: 통계 화면일 때는 책목록 렌더링 실행 안 함
+// 추가: 청구기호 나누기 (예: "843-제38ㅂ-2" → 분류 843 / 저자기호 제·38·ㅂ / 권차 2)
+function parseCallNo(callNo) {
+  const s = (callNo || '').trim();
+  const m = s.match(/^(\d{3}(?:\.\d+)?)\s*-\s*([^-\s]+)(?:\s*-\s*(.+))?$/);
+  if (!m) return null; // 형식이 다르면 '기타'로
+  const mark = m[2].match(/^(\D*)(\d*)(.*)$/);
+  return {
+    group: m[1].slice(0, 3),
+    cls: parseFloat(m[1]),
+    head: mark[1],
+    num: mark[2] ? parseInt(mark[2], 10) : -1,
+    tail: mark[3],
+    vol: m[3] || ''
+  };
+}
+
+// 추가: 청구기호 순서 비교 (분류번호 → 저자 첫 글자 → 저자 숫자 → 나머지 → 권차)
+function compareCallNo(a, b) {
+  const pa = parseCallNo(a.callNo), pb = parseCallNo(b.callNo);
+  if (!pa || !pb) return (!pa) - (!pb) || (a.callNo || '').localeCompare(b.callNo || '', 'ko');
+  return pa.cls - pb.cls
+    || pa.head.localeCompare(pb.head, 'ko')
+    || pa.num - pb.num
+    || pa.tail.localeCompare(pb.tail, 'ko')
+    || pa.vol.localeCompare(pb.vol, 'ko', { numeric: true });
+}
+
+// 추가: 서가 소제목 (KDC 분류 기준)
+const KDC_MAIN  = ['총류','철학','종교','사회과학','자연과학','기술과학','예술','언어','문학','역사'];
+const KDC_NOVEL = { '813':'한국 소설', '823':'중국 소설', '833':'일본 소설', '843':'영미 소설',
+                    '853':'독일 소설', '863':'프랑스 소설', '873':'스페인 소설', '883':'이탈리아 소설', '893':'기타 나라 소설' };
+function getShelfLabel(callNo) {
+  const p = parseCallNo(callNo);
+  if (!p) return '📌 기타 (청구기호 형식이 다른 책)';
+  return `📍 ${p.group} · ${KDC_NOVEL[p.group] || KDC_MAIN[Number(p.group[0])]}`;
+}
+
+function renderBooks(list) {      // 추가: 통계 화면일 때는 책목록 렌더링 실행 안 함
       if (currentView === 'stats') return;
       const container = document.getElementById('bookList');
       const emptyMsg  = document.getElementById('emptyMsg');
@@ -3696,6 +3746,35 @@ function renderBooks(list) {
       container.classList.remove('hidden');
       emptyMsg.classList.add('hidden');
       emptyMsg.classList.remove('flex');
+
+      // 추가: 방아다리 서가순 화면 (분류번호별 소제목 + 청구기호 크게)
+      if (currentView === 'shelf') {
+        container.className = 'flex-1 overflow-y-auto px-4 pb-2 flex flex-col gap-2 pt-1 no-scrollbar';
+        let lastLabel = null;
+        list.forEach(book => {
+          const label = getShelfLabel(book.callNo);
+          if (label !== lastLabel) {
+            lastLabel = label;
+            const h = document.createElement('p');
+            h.className = 'text-xs font-bold mt-2 px-1';
+            h.style.color = '#7B5EA7';
+            h.textContent = label;
+            container.appendChild(h);
+          }
+          const card = document.createElement('div');
+          card.className = 'bg-white rounded-2xl px-4 py-3 shadow-sm flex items-center gap-3 touch-active cursor-pointer';
+          card.innerHTML = `
+            <p class="font-bold text-sm shrink-0" style="color:#7B5EA7; min-width:96px;">${book.callNo || '-'}</p>
+            <div class="flex-1 min-w-0">
+              <p class="font-bold text-sm text-gray-800 leading-snug">${book.title}</p>
+              <p class="text-xs text-gray-400 mt-0.5">${book.author || ''}</p>
+            </div>
+          `;
+          card.addEventListener('click', () => showDetailScreen(book.title));
+          container.appendChild(card);
+        });
+        return;
+      }
 
       if (currentView === 'all' || currentView === 'returns') {
   // [수정] 전체 목록과 반납 관리 모두 1열 가로 카드 리스트 사용
@@ -3779,6 +3858,12 @@ if (currentView === 'notes') {
   if (!b.note || b.note.trim() === '') return false;
   if (F.search && !b.title.toLowerCase().includes(F.search) && !b.note.toLowerCase().includes(F.search)) return false;
   return true;
+} else if (currentView === 'shelf') {
+  // 추가: 방아다리 서가순 - 방아다리의 안 읽은 책만
+  if (b.library !== '방아다리문학도서관' || b.status !== '안읽음') return false;
+  if (F.search && !b.title.toLowerCase().includes(F.search) && !(b.author || '').toLowerCase().includes(F.search)
+      && !(b.callNo || '').toLowerCase().includes(F.search)) return false;
+  return true;
 } else if (currentView === 'returns') {
   // [추가] 반납 관리 화면: dueDate가 있는 책만 표시
   if (!b.dueDate) return false;
@@ -3836,10 +3921,15 @@ if (currentView === 'notes') {
         });
       }
       // ===== 정렬 추가 끝 =====
-
+      // 추가: 서가순 화면은 청구기호 순서로 정렬
+      if (currentView === 'shelf') result.sort(compareCallNo);
+  
 const countEl = document.getElementById('bookCount');
 if (currentView === 'notes') {
   countEl.textContent = `노트 작성됨: ${result.length}권`;
+} else if (currentView === 'shelf') {
+  // 추가: 서가순 화면 카운트
+  countEl.textContent = `방아다리 안 읽은 책: ${result.length}권`;
 } else if (currentView === 'returns') {
   // [추가] 반납 관리 화면 카운트
   countEl.textContent = `반납 관리: ${result.length}권`;
