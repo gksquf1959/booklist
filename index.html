@@ -4295,7 +4295,7 @@ function showMainScreenFromDetail() {
     }
     function saveNoteDraft() {
       clearTimeout(noteDraftTimer);
-      if (!isEditMode || !editingBookTitle) return;
+      if ((!isEditMode && noteFullMode !== 'viewEdit') || !editingBookTitle) return; // 수정: 독서 노트 편집도 임시 저장
       const note = isNoteFullOpen()
         ? document.getElementById('noteFullText').value
         : document.getElementById('detailNote').value;
@@ -4334,12 +4334,13 @@ function showMainScreenFromDetail() {
       box.style.height = (vv ? vv.height : window.innerHeight) + 'px';
       box.style.top = (vv ? vv.offsetTop : 0) + 'px';
     }
-    // 수정: 크게 쓰기 화면 모드
+        // 수정: 크게 쓰기 화면 모드
     //  'edit'     = 상세 편집 중에 [크게 쓰기]
-    //  'view'     = 독서 노트에서 눌러서 보기 (읽기 전용)
+    //  'view'     = 독서 노트에서 눌러서 보기 (읽기 전용, 상세 화면 안 거침)
     //  'viewEdit' = 보기 화면에서 [편집]
     let noteFullMode = 'edit';
     let noteFullSaveRequested = false;
+    let noteViewBook = null;
 
     function updateNoteFullButtons() {
       document.getElementById('noteFullEditBtn').classList.toggle('hidden', noteFullMode !== 'view');
@@ -4347,11 +4348,13 @@ function showMainScreenFromDetail() {
         noteFullMode === 'view' ? '닫기' : noteFullMode === 'viewEdit' ? '저장' : '완료';
     }
 
-    function openNoteFull() {
+    // text, title을 주면 그 내용으로, 안 주면 상세 화면 노트로 열기
+    function openNoteFull(text, title) {
       const full = document.getElementById('noteFullText');
-      full.value = document.getElementById('detailNote').value;
+      full.value = text !== undefined ? text : document.getElementById('detailNote').value;
       full.readOnly = noteFullMode === 'view';
-      document.getElementById('noteFullTitle').textContent = document.getElementById('detailTitle').value;
+      document.getElementById('noteFullTitle').textContent =
+        title !== undefined ? title : document.getElementById('detailTitle').value;
       updateNoteFullButtons();
       const box = document.getElementById('noteFullScreen');
       box.classList.remove('hidden');
@@ -4373,8 +4376,12 @@ function showMainScreenFromDetail() {
       const box = document.getElementById('noteFullScreen');
       if (box.classList.contains('hidden')) return;
       const full = document.getElementById('noteFullText');
-      document.getElementById('detailNote').value = full.value; // 상세 화면 노트 칸으로 옮기기
-      saveNoteDraft();
+      const mode = noteFullMode;
+      const save = noteFullSaveRequested;
+      if (mode === 'edit') {
+        document.getElementById('detailNote').value = full.value; // 상세 화면 노트 칸으로 옮기기
+        saveNoteDraft();
+      }
       full.blur();
       box.classList.add('hidden');
       box.classList.remove('flex');
@@ -4382,33 +4389,58 @@ function showMainScreenFromDetail() {
         visualViewport.removeEventListener('resize', fitNoteFull);
         visualViewport.removeEventListener('scroll', fitNoteFull);
       }
-      autoResizeNote();
-
-      // 추가: 모드에 따라 닫은 뒤 동작
-      const mode = noteFullMode;
-      const save = noteFullSaveRequested;
       noteFullMode = 'edit';
       noteFullSaveRequested = false;
-      if (mode === 'view') {
-        showMainScreenFromDetail(); // 보기만 했으면 독서 노트 목록으로
-      } else if (mode === 'viewEdit' && save) {
-        saveBook(); // [저장]을 눌렀으면 저장하고 목록으로
+      if (mode === 'edit') autoResizeNote();
+      // 독서 노트에서 편집 후 [저장] → 노트만 바로 저장
+      if (mode === 'viewEdit' && save && noteViewBook) {
+        noteViewBook.note = full.value.trim();
+        if (saveBooks()) clearNoteDraft();
+        applyFilters();
       }
     }
 
-    // 추가: 독서 노트에서 카드 누르면 노트 크게 보기 (읽기 전용)
+    // 추가: 크게 쓰기 화면에서 뒤로가기 (독서 노트 편집 중이면 저장 여부 확인)
+    function handleNoteFullBack() {
+      const full = document.getElementById('noteFullText');
+      const changed = noteFullMode === 'viewEdit' && noteViewBook &&
+                      full.value.trim() !== (noteViewBook.note || '').trim();
+      if (changed && !noteFullSaveRequested) {
+        history.pushState({ ui: 'noteFull' }, ''); // 일단 화면 유지
+        if (confirm('저장하지 않은 내용이 있어요.\n\n[확인] 저장하고 닫기\n[취소] 다른 선택')) {
+          onNoteFullDone();
+        } else if (confirm('저장하지 않고 닫을까요?\n\n[확인] 버리고 닫기\n[취소] 계속 쓰기')) {
+          clearNoteDraft();
+          noteFullMode = 'view'; // 저장 없이 닫히도록
+          history.back();
+        }
+        return;
+      }
+      closeNoteFull();
+    }
+
+    // 추가: 독서 노트에서 카드 누르면 노트 크게 보기 (상세 화면 안 거침)
     function openNoteView(title) {
+      const book = BOOKS.find(b => b.title === title);
+      if (!book) return;
+      noteViewBook = book;
+      editingBookTitle = title; // 임시 저장 이름표
       let draft = null;
       try { draft = JSON.parse(localStorage.getItem(NOTE_DRAFT_KEY)); } catch (e) {}
-      showDetailScreen(title); // 저장할 때 쓰려고 상세 화면을 뒤에 준비
-      if (draft && draft.title === title) return; // 쓰던 노트가 있으면 상세 화면에서 이어 쓰기 안내
+      if (draft && draft.title === title && (draft.note || '').trim() !== (book.note || '').trim()) {
+        if (confirm('저장 안 된 쓰던 노트가 있어요.\n이어 쓸까요?\n\n[취소]를 누르면 임시 저장본은 지워져요.')) {
+          noteFullMode = 'viewEdit';
+          openNoteFull(draft.note, book.title);
+          return;
+        }
+        clearNoteDraft();
+      }
       noteFullMode = 'view';
-      openNoteFull();
+      openNoteFull(book.note || '', book.title);
     }
 
     // 추가: 보기 화면에서 [편집] → 그 자리에서 바로 쓰기
     function startNoteFullEdit() {
-      toggleEditMode(); // 상세 화면도 편집 모드로 (뒤로가기 확인·임시 저장 연결)
       noteFullMode = 'viewEdit';
       updateNoteFullButtons();
       const full = document.getElementById('noteFullText');
@@ -4421,7 +4453,7 @@ function showMainScreenFromDetail() {
     // 추가: 위쪽 오른쪽 버튼 (완료 / 닫기 / 저장)
     function onNoteFullDone() {
       if (noteFullMode === 'viewEdit') noteFullSaveRequested = true;
-      history.back(); // 뒤로가기 처리에서 closeNoteFull 실행
+      history.back(); // 뒤로가기 처리에서 닫기·저장 실행
     }
     function showDetailScreen(title) {
       const book = BOOKS.find(b => b.title === title);
@@ -4944,7 +4976,7 @@ window.addEventListener('popstate', () => {
   const menuOpen      = !document.getElementById('sideMenu').classList.contains('-translate-x-full');
 
   if (!document.getElementById('noteFullScreen').classList.contains('hidden')) {
-    closeNoteFull(); // 추가: 노트 크게 쓰기 닫기 (내용은 상세 화면으로 옮겨짐)
+    handleNoteFullBack(); // 수정: 독서 노트 편집 중이면 저장 여부 확인
   } else if (menuOpen) {
     const overlay = document.getElementById('sideMenuOverlay');
     overlay.classList.add('opacity-0');
