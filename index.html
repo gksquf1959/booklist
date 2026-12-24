@@ -4581,8 +4581,8 @@ function selectDetailStatus(val) {
       document.getElementById('detailLibraryInput').disabled = !enabled;
       document.getElementById('detailCallNo').disabled       = !enabled;
       document.getElementById('detailNote').disabled         = !enabled;
-      document.getElementById('noteFullBtn').classList.toggle('hidden', !enabled); // 추가: 편집 모드에서만 '크게 쓰기' 표시      document.getElementById('detailScroll').style.paddingBottom = enabled ? '40vh' : ''; // 추가: 편집 중 노트 아래 여유 공간
-        // [추가] 반납일자는 편집 모드이면서 상태가 '읽는중'일 때만 입력 가능
+      document.getElementById('noteFullBtn').classList.toggle('hidden', !enabled); // 추가: 편집 모드에서만 '크게 쓰기' 표시
+      document.getElementById('detailScroll').style.paddingBottom = enabled ? '40vh' : ''; // 추가: 편집 중 노트 아래 여유 공간        // [추가] 반납일자는 편집 모드이면서 상태가 '읽는중'일 때만 입력 가능
         document.getElementById('detailDueDate').disabled = !enabled || currentDetailStatus === '안읽음';
         document.getElementById('detailFinishedDate').disabled = !enabled || currentDetailStatus !== '완독'; // 추가      // 편집 취소 시 입력창 숨기기
       if (!enabled) {
