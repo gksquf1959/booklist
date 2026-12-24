@@ -90,13 +90,13 @@
       </div>
       <div class="flex flex-col p-4 gap-2">
         <button onclick="changeView('all')" id="menuBtnAll" class="text-left px-4 py-3 rounded-xl font-bold touch-active bg-p-light text-p-main">📚 전체 목록</button>
-        <button onclick="changeView('notes')" id="menuBtnNotes" class="text-left px-4 py-3 rounded-xl font-bold touch-active text-gray-600 hover:bg-gray-50">📝 독서 노트</button>
+        <!-- 추가: 방아다리 서가순 메뉴 (위에서 두 번째) -->
+        <button onclick="changeView('shelf')" id="menuBtnShelf" class="text-left px-4 py-3 rounded-xl font-bold touch-active text-gray-600 hover:bg-gray-50">📍 방아다리 서가순</button>        <button onclick="changeView('notes')" id="menuBtnNotes" class="text-left px-4 py-3 rounded-xl font-bold touch-active text-gray-600 hover:bg-gray-50">📝 독서 노트</button>
         <!-- [추가] 독서 노트 아래 반납 관리 메뉴 -->
         <button onclick="changeView('returns')" id="menuBtnReturns" class="text-left px-4 py-3 rounded-xl font-bold touch-active text-gray-600 hover:bg-gray-50">🔔 반납 관리</button>
         <!-- 추가: 독서 통계 메뉴 -->
         <button onclick="changeView('stats')" id="menuBtnStats" class="text-left px-4 py-3 rounded-xl font-bold touch-active text-gray-600 hover:bg-gray-50">📊 독서 통계</button>
-        <!-- 추가: 방아다리 서가순 메뉴 -->
-        <button onclick="changeView('shelf')" id="menuBtnShelf" class="text-left px-4 py-3 rounded-xl font-bold touch-active text-gray-600 hover:bg-gray-50">📍 방아다리 서가순</button>      </div>
+      </div>
     </div>
 
     <div id="mainScreen" class="flex flex-col h-screen">
