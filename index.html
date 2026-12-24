@@ -96,7 +96,8 @@
         <button onclick="changeView('returns')" id="menuBtnReturns" class="text-left px-4 py-3 rounded-xl font-bold touch-active text-gray-600 hover:bg-gray-50">🔔 반납 관리</button>
         <!-- 추가: 독서 통계 메뉴 -->
         <button onclick="changeView('stats')" id="menuBtnStats" class="text-left px-4 py-3 rounded-xl font-bold touch-active text-gray-600 hover:bg-gray-50">📊 독서 통계</button>
-      </div>
+        <!-- 추가: 도서관 내 대출 현황 사이트로 바로 이동 -->
+        <button onclick="toggleMenu(); window.open('https://lib.yangcheon.or.kr/libbanga/site/mylib/loanList.do', '_blank');" class="text-left px-4 py-3 rounded-xl font-bold touch-active text-gray-600 hover:bg-gray-50">🏛️ 내 대출 현황 ↗</button>      </div>
     </div>
 
     <div id="mainScreen" class="flex flex-col h-screen">
