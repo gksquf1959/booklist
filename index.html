@@ -3721,14 +3721,12 @@ function compareCallNo(a, b) {
     || pa.vol.localeCompare(pb.vol, 'ko', { numeric: true });
 }
 
-// 추가: 서가 소제목 (KDC 분류 기준)
-const KDC_MAIN  = ['총류','철학','종교','사회과학','자연과학','기술과학','예술','언어','문학','역사'];
-const KDC_NOVEL = { '813':'한국 소설', '823':'중국 소설', '833':'일본 소설', '843':'영미 소설',
-                    '853':'독일 소설', '863':'프랑스 소설', '873':'스페인 소설', '883':'이탈리아 소설', '893':'기타 나라 소설' };
+// 수정: 서가 소제목을 100번대 단위로 묶기 (KDC 분류 기준)
+const KDC_MAIN = ['총류','철학','종교','사회과학','자연과학','기술과학','예술','언어','문학','역사'];
 function getShelfLabel(callNo) {
   const p = parseCallNo(callNo);
   if (!p) return '📌 기타 (청구기호 형식이 다른 책)';
-  return `📍 ${p.group} · ${KDC_NOVEL[p.group] || KDC_MAIN[Number(p.group[0])]}`;
+  return `📍 ${p.group[0]}00번대 · ${KDC_MAIN[Number(p.group[0])]}`;
 }
 
 function renderBooks(list) {      // 추가: 통계 화면일 때는 책목록 렌더링 실행 안 함
