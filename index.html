@@ -498,8 +498,15 @@
     </div>
   </div>
 </div>
-    <div id="toast" class="hidden fixed bottom-10 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-sm px-5 py-2.5 rounded-full z-[999]">한 번 더 누르면 종료됩니다</div>
-    <!-- 추가: 중복 책 감지 토스트 -->
+    <!-- 추가: 카드 길게 누르면 뜨는 빠른 메뉴 -->
+    <div id="quickModal" class="modal-overlay hidden" onclick="hideQuickMenu(event)">
+      <div class="modal-sheet" onclick="event.stopPropagation()">
+        <p id="quickTitle" class="text-base font-bold text-gray-800 mb-4"></p>
+        <div id="quickActions" class="flex flex-col gap-2"></div>
+        <button onclick="hideQuickMenu()" class="w-full py-3 rounded-2xl font-bold text-gray-500 bg-gray-100 touch-active mt-2">닫기</button>
+      </div>
+    </div>
+    <div id="toast" class="hidden fixed bottom-10 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-sm px-5 py-2.5 rounded-full z-[999]">한 번 더 누르면 종료됩니다</div>    <!-- 추가: 중복 책 감지 토스트 -->
     <div id="dupToast" class="hidden fixed bottom-36 left-1/2 -translate-x-1/2 bg-red-500 text-white text-sm px-4 py-2 rounded-2xl shadow-lg z-50 max-w-xs text-center"></div>
     </div>
 
@@ -3730,6 +3737,86 @@ function getShelfLabel(callNo) {
   return `📍 ${p.group[0]}00번대 · ${KDC_MAIN[Number(p.group[0])]}`;
 }
 
+// 추가: 서가순에서 [빌림] → 읽는 중 + 반납일 2주 뒤로 바로 저장
+function borrowBook(book) {
+  const due = getDateAfterDays(14);
+  const [, m, d] = due.split('-').map(Number);
+  if (!confirm(`「${book.title}」\n\n빌린 걸로 할까요?\n읽는 중 + 반납일 ${m}월 ${d}일로 바뀌어요.`)) return;
+  book.status = '읽는중';
+  book.dueDate = due;
+  saveBooks();
+  applyFilters();
+  updateBellBadge();
+}
+
+// 추가: 길게 누르기(0.5초) 감지. 스크롤하려고 손가락을 움직이면 취소
+function attachLongPress(el, onLong) {
+  let timer = null, startX = 0, startY = 0;
+  el.style.userSelect = 'none';
+  el.style.webkitUserSelect = 'none';
+  el.style.webkitTouchCallout = 'none';
+  el.addEventListener('pointerdown', e => {
+    startX = e.clientX; startY = e.clientY;
+    el.dataset.longPressed = '';
+    timer = setTimeout(() => {
+      timer = null;
+      el.dataset.longPressed = '1';
+      if (navigator.vibrate) navigator.vibrate(30); // 살짝 진동
+      onLong();
+    }, 500);
+  });
+  el.addEventListener('pointermove', e => {
+    if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 10) { clearTimeout(timer); timer = null; }
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t =>
+    el.addEventListener(t, () => { if (timer) { clearTimeout(timer); timer = null; } }));
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+// 추가: 빠른 메뉴 (책 상태에 맞는 버튼만 표시)
+let quickBook = null;
+function formatMD(dateStr) {
+  const [, m, d] = dateStr.split('-').map(Number);
+  return `${m}월 ${d}일`;
+}
+function showQuickMenu(book) {
+  quickBook = book;
+  document.getElementById('quickTitle').textContent = book.title;
+  const actions = [];
+  if (book.status === '안읽음') actions.push(['borrow', `📖 빌림 (반납일 ${formatMD(getDateAfterDays(14))})`, '#F59E0B']);
+  if (book.status !== '완독')   actions.push(['finish', `✅ 완독 (완독일 ${formatMD(getDateAfterDays(0))})`, '#7B5EA7']);
+  if (book.dueDate)             actions.push(['return', '↩️ 반납 완료', '#22c55e']);
+  document.getElementById('quickActions').innerHTML = actions.length
+    ? actions.map(([type, label, color]) =>
+        `<button onclick="quickAction('${type}')" class="w-full py-3 rounded-2xl text-white font-bold touch-active" style="background:${color};">${label}</button>`
+      ).join('')
+    : '<p class="text-sm text-gray-400 text-center py-2">바꿀 수 있는 항목이 없어요</p>';
+  document.getElementById('quickModal').classList.remove('hidden');
+  history.pushState({ modal: 'quick' }, '', location.href);
+}
+function hideQuickMenu(e) {
+  if (!e || e.target === document.getElementById('quickModal')) {
+    document.getElementById('quickModal').classList.add('hidden');
+  }
+}
+function quickAction(type) {
+  const book = quickBook;
+  if (!book) return;
+  if (type === 'borrow') {
+    book.status = '읽는중';
+    book.dueDate = getDateAfterDays(14);
+  } else if (type === 'finish') {
+    book.status = '완독';
+    book.finishedDate = getDateAfterDays(0); // 반납일은 그대로 (아직 반납 전일 수 있음)
+  } else if (type === 'return') {
+    delete book.dueDate;
+  }
+  saveBooks();
+  applyFilters();
+  updateBellBadge();
+  hideQuickMenu();
+}
+
 function renderBooks(list) {      // 추가: 통계 화면일 때는 책목록 렌더링 실행 안 함
       if (currentView === 'stats') return;
       const container = document.getElementById('bookList');
@@ -3768,8 +3855,14 @@ function renderBooks(list) {      // 추가: 통계 화면일 때는 책목록 �
               <p class="font-bold text-sm text-gray-800 leading-snug">${book.title}</p>
               <p class="text-xs text-gray-400 mt-0.5">${book.author || ''}</p>
             </div>
+            <button class="borrow-btn shrink-0 text-xs font-bold text-white px-3 py-2 rounded-xl touch-active" style="background:#F59E0B;">빌림</button>
           `;
           card.addEventListener('click', () => showDetailScreen(book.title));
+          // 추가: [빌림] 버튼은 상세 화면으로 넘어가지 않고 바로 처리
+          card.querySelector('.borrow-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            borrowBook(book);
+          });
           container.appendChild(card);
         });
         return;
@@ -3819,7 +3912,12 @@ function renderBooks(list) {      // 추가: 통계 화면일 때는 책목록 �
         ${tagsHtml}
       </div>
     `;
-    card.addEventListener('click', () => showDetailScreen(book.title));
+    // 수정: 짧게 누르면 상세 화면, 길게 누르면 빠른 메뉴
+    card.addEventListener('click', () => {
+      if (card.dataset.longPressed) return; // 길게 누른 뒤 손 뗄 때는 상세로 안 넘어감
+      showDetailScreen(book.title);
+    });
+    attachLongPress(card, () => showQuickMenu(book));
     container.appendChild(card);
   });
 } else {
@@ -4693,6 +4791,8 @@ window.addEventListener('popstate', () => {
     setTimeout(() => overlay.classList.add('hidden'), 300);
   } else if (backupVisible) {
     document.getElementById('backupModal').classList.add('hidden');
+  } else if (!document.getElementById('quickModal').classList.contains('hidden')) {
+    document.getElementById('quickModal').classList.add('hidden'); // 추가: 빠른 메뉴 닫기
   } else if (randomVisible) {
     document.getElementById('randomModal').classList.add('hidden');
   } else if (detailVisible) {
