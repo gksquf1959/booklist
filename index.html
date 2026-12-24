@@ -510,8 +510,11 @@
     <div id="noteFullScreen" class="hidden fixed inset-x-0 top-0 mx-auto w-full max-w-[412px] z-[300] flex-col bg-white" style="height:100vh;">
       <div class="flex-shrink-0 flex items-center justify-between px-4 py-3" style="background:#7B5EA7;">
         <p id="noteFullTitle" class="text-white text-sm font-bold truncate flex-1 mr-3"></p>
-        <button onclick="history.back()" class="text-sm font-bold px-4 py-2 rounded-xl touch-active" style="background:white; color:#7B5EA7;">완료</button>
-      </div>
+        <!-- 수정: 보기 모드일 때만 [편집] 표시 + 상황에 따라 완료/닫기/저장 -->
+        <div class="flex gap-2 shrink-0">
+          <button id="noteFullEditBtn" onclick="startNoteFullEdit()" class="hidden text-sm font-bold px-4 py-2 rounded-xl touch-active text-white" style="background:rgba(255,255,255,.22);">편집</button>
+          <button id="noteFullDoneBtn" onclick="onNoteFullDone()" class="text-sm font-bold px-4 py-2 rounded-xl touch-active" style="background:white; color:#7B5EA7;">완료</button>
+        </div>      </div>
       <textarea id="noteFullText" placeholder="무슨 생각해?" oninput="scheduleNoteDraft()"
                 class="flex-1 w-full px-4 py-3 outline-none resize-none text-gray-700" style="font-size:16px; line-height:1.7;"></textarea>
     </div>
@@ -3943,7 +3946,7 @@ function renderBooks(list) {      // 추가: 통계 화면일 때는 책목록 �
             <div class="w-full h-[1px] bg-gray-100 my-1"></div>
             <p class="text-xs text-gray-600 leading-relaxed text-clamp-4 flex-1">${book.note || ''}</p>
           `;
-          card.addEventListener('click', () => showDetailScreen(book.title));
+          card.addEventListener('click', () => openNoteView(book.title)); // 수정: 노트 크게 보기로
           container.appendChild(card);
         });
       }
@@ -4331,10 +4334,25 @@ function showMainScreenFromDetail() {
       box.style.height = (vv ? vv.height : window.innerHeight) + 'px';
       box.style.top = (vv ? vv.offsetTop : 0) + 'px';
     }
+    // 수정: 크게 쓰기 화면 모드
+    //  'edit'     = 상세 편집 중에 [크게 쓰기]
+    //  'view'     = 독서 노트에서 눌러서 보기 (읽기 전용)
+    //  'viewEdit' = 보기 화면에서 [편집]
+    let noteFullMode = 'edit';
+    let noteFullSaveRequested = false;
+
+    function updateNoteFullButtons() {
+      document.getElementById('noteFullEditBtn').classList.toggle('hidden', noteFullMode !== 'view');
+      document.getElementById('noteFullDoneBtn').textContent =
+        noteFullMode === 'view' ? '닫기' : noteFullMode === 'viewEdit' ? '저장' : '완료';
+    }
+
     function openNoteFull() {
       const full = document.getElementById('noteFullText');
       full.value = document.getElementById('detailNote').value;
+      full.readOnly = noteFullMode === 'view';
       document.getElementById('noteFullTitle').textContent = document.getElementById('detailTitle').value;
+      updateNoteFullButtons();
       const box = document.getElementById('noteFullScreen');
       box.classList.remove('hidden');
       box.classList.add('flex');
@@ -4344,11 +4362,13 @@ function showMainScreenFromDetail() {
         visualViewport.addEventListener('scroll', fitNoteFull);
       }
       history.pushState({ ui: 'noteFull' }, '');
+      if (noteFullMode === 'view') { full.scrollTop = 0; return; } // 보기 모드는 키보드 안 띄우고 맨 위부터
       full.focus();
       full.setSelectionRange(full.value.length, full.value.length); // 커서를 맨 끝으로
       full.scrollTop = full.scrollHeight;
       setTimeout(() => { full.scrollTop = full.scrollHeight; }, 400); // 키보드 올라온 뒤 한 번 더
     }
+
     function closeNoteFull() {
       const box = document.getElementById('noteFullScreen');
       if (box.classList.contains('hidden')) return;
@@ -4363,8 +4383,46 @@ function showMainScreenFromDetail() {
         visualViewport.removeEventListener('scroll', fitNoteFull);
       }
       autoResizeNote();
+
+      // 추가: 모드에 따라 닫은 뒤 동작
+      const mode = noteFullMode;
+      const save = noteFullSaveRequested;
+      noteFullMode = 'edit';
+      noteFullSaveRequested = false;
+      if (mode === 'view') {
+        showMainScreenFromDetail(); // 보기만 했으면 독서 노트 목록으로
+      } else if (mode === 'viewEdit' && save) {
+        saveBook(); // [저장]을 눌렀으면 저장하고 목록으로
+      }
     }
 
+    // 추가: 독서 노트에서 카드 누르면 노트 크게 보기 (읽기 전용)
+    function openNoteView(title) {
+      let draft = null;
+      try { draft = JSON.parse(localStorage.getItem(NOTE_DRAFT_KEY)); } catch (e) {}
+      showDetailScreen(title); // 저장할 때 쓰려고 상세 화면을 뒤에 준비
+      if (draft && draft.title === title) return; // 쓰던 노트가 있으면 상세 화면에서 이어 쓰기 안내
+      noteFullMode = 'view';
+      openNoteFull();
+    }
+
+    // 추가: 보기 화면에서 [편집] → 그 자리에서 바로 쓰기
+    function startNoteFullEdit() {
+      toggleEditMode(); // 상세 화면도 편집 모드로 (뒤로가기 확인·임시 저장 연결)
+      noteFullMode = 'viewEdit';
+      updateNoteFullButtons();
+      const full = document.getElementById('noteFullText');
+      full.readOnly = false;
+      full.focus();
+      full.setSelectionRange(full.value.length, full.value.length);
+      setTimeout(() => { full.scrollTop = full.scrollHeight; }, 400);
+    }
+
+    // 추가: 위쪽 오른쪽 버튼 (완료 / 닫기 / 저장)
+    function onNoteFullDone() {
+      if (noteFullMode === 'viewEdit') noteFullSaveRequested = true;
+      history.back(); // 뒤로가기 처리에서 closeNoteFull 실행
+    }
     function showDetailScreen(title) {
       const book = BOOKS.find(b => b.title === title);
       if (!book) return;
