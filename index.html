@@ -427,7 +427,8 @@
             <div class="flex items-center justify-between mb-1">
               <p class="text-sm font-bold text-gray-700">독서 노트</p>
               <!-- 수정: 크게 쓰기 버튼 (편집 모드에서만 보임) -->
-              <button id="noteFullBtn" onclick="openNoteFull()" class="hidden text-xs font-semibold text-p-main bg-p-light px-3 py-1.5 rounded-lg touch-active">⛶ 크게 쓰기</button>            </div>
+              <button id="noteFullBtn" onclick="onNoteFullBtn()" class="text-xs font-semibold text-p-main bg-p-light px-3 py-1.5 rounded-lg touch-active">⛶ 크게 보기</button>
+            </div>
             <!-- 수정: 기본 높이 200px + 입력할 때마다 내용 길이에 맞춰 자동으로 늘어남 -->
             <textarea id="detailNote" disabled placeholder="무슨 생각해?" oninput="autoResizeNote(); scheduleNoteDraft()"
                       onpointerdown="rememberNoteTap(event)" onfocus="centerNoteCaretAfterFocus()"
@@ -4397,6 +4398,11 @@ function showMainScreenFromDetail() {
         noteViewBook.note = full.value.trim();
         if (saveBooks()) clearNoteDraft();
         applyFilters();
+        // 추가: 상세 화면에서 열었던 거면 상세 화면 노트도 새 내용으로
+        if (document.getElementById('detailScreen').classList.contains('translate-y-0')) {
+          document.getElementById('detailNote').value = noteViewBook.note;
+          autoResizeNote();
+        }
       }
     }
 
@@ -4454,6 +4460,12 @@ function showMainScreenFromDetail() {
     function onNoteFullDone() {
       if (noteFullMode === 'viewEdit') noteFullSaveRequested = true;
       history.back(); // 뒤로가기 처리에서 닫기·저장 실행
+    }
+
+    // 추가: 상세 화면 노트 옆 버튼 - 편집 중이면 크게 쓰기, 아니면 크게 보기
+    function onNoteFullBtn() {
+      if (isEditMode) openNoteFull();
+      else openNoteView(editingBookTitle);
     }
     function showDetailScreen(title) {
       const book = BOOKS.find(b => b.title === title);
@@ -4581,7 +4593,7 @@ function selectDetailStatus(val) {
       document.getElementById('detailLibraryInput').disabled = !enabled;
       document.getElementById('detailCallNo').disabled       = !enabled;
       document.getElementById('detailNote').disabled         = !enabled;
-      document.getElementById('noteFullBtn').classList.toggle('hidden', !enabled); // 추가: 편집 모드에서만 '크게 쓰기' 표시
+      document.getElementById('noteFullBtn').textContent = enabled ? '⛶ 크게 쓰기' : '⛶ 크게 보기'; // 수정: 보기 중엔 크게 보기, 편집 중엔 크게 쓰기
       document.getElementById('detailScroll').style.paddingBottom = enabled ? '40vh' : ''; // 추가: 편집 중 노트 아래 여유 공간        // [추가] 반납일자는 편집 모드이면서 상태가 '읽는중'일 때만 입력 가능
         document.getElementById('detailDueDate').disabled = !enabled || currentDetailStatus === '안읽음';
         document.getElementById('detailFinishedDate').disabled = !enabled || currentDetailStatus !== '완독'; // 추가      // 편집 취소 시 입력창 숨기기
